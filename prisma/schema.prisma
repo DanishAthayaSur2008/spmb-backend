@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  resetToken        String?   @db.Text
+  resetTokenExpires DateTime?
+
+  PendaftaranFinal  PendaftaranFinal?
+  draft             DraftPendaftaran?
+  dokumenUploads    DokumenUpload[]
+  catatanVerifikasi CatatanVerifikasi[]
+  notifications     Notification[] // <= TAMBAHKAN BARIS INI
+}
+
+model Admin {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime @default(now())
+
+  catatanVerifikasi CatatanVerifikasi[]
+  tahapLogs         TahapLog[]
+}
+
+model DraftPendaftaran {
+  id                  Int      @id @default(autoincrement())
+  userId              Int      @unique
+  biodataJson         Json?
+  orangTuaJson        Json?
+  alamatJson          Json?
+  pendidikanJson      Json?
+  jurusanJson         Json?
+  dokumenProgressJson Json?
+  pernyataanJson      Json?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  // Relasi ke User
+  user User @relation(fields: [userId], references: [id])
+}
+
+model PendaftaranFinal {
+  id             Int         @id @default(autoincrement())
+  userId         Int         @unique
+  tahunAjaran    Int
+  nomorUrut      Int
+  status         StatusFinal @default(DITUNDA)
+  catatanAdmin   String?
+  biodataJson    Json?
+  orangTuaJson   Json?
+  alamatJson     Json?
+  pendidikanJson Json?
+  jurusanJson    Json?
+  pernyataanJson Json?
+  createdAt      DateTime    @default(now())
+  submittedAt    DateTime?
+
+  // Relasi
+  user              User                @relation(fields: [userId], references: [id])
+  dokumenUploads    DokumenUpload[]
+  catatanVerifikasi CatatanVerifikasi[]
+  tahap             TahapPendaftaran[]
+}
+
+model TahapPendaftaran {
+  id                 Int      @id @default(autoincrement())
+  pendaftaranFinalId Int
+  tahapName          String
+  status             String // BELUM | MENUNGGU | LOLOS | TIDAK_LOLOS
+  catatanAdmin       String?
+  updatedAt          DateTime @updatedAt
+
+  pendaftaranFinal PendaftaranFinal @relation(fields: [pendaftaranFinalId], references: [id])
+  logs             TahapLog[]
+}
+
+model TahapLog {
+  id                 Int      @id @default(autoincrement())
+  tahapPendaftaranId Int
+  adminId            Int
+  statusSebelumnya   String?
+  statusSesudahnya   String
+  catatanAdmin       String?
+  createdAt          DateTime @default(now())
+
+  tahap TahapPendaftaran @relation(fields: [tahapPendaftaranId], references: [id])
+  admin Admin            @relation(fields: [adminId], references: [id])
+}
+
+enum StatusFinal {
+  DITUNDA
+  DITERIMA
+  DITOLAK
+}
+
+model DokumenDefinisi {
+  id      Int             @id @default(autoincrement())
+  kode    String          @unique
+  nama    String
+  uploads DokumenUpload[]
+}
+
+model DokumenUpload {
+  id                 Int      @id @default(autoincrement())
+  userId             Int
+  dokumenDefinisiId  Int
+  pendaftaranFinalId Int?
+  filePath           String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user             User              @relation(fields: [userId], references: [id])
+  definisi         DokumenDefinisi   @relation(fields: [dokumenDefinisiId], references: [id])
+  pendaftaranFinal PendaftaranFinal? @relation(fields: [pendaftaranFinalId], references: [id])
+}
+
+model CatatanVerifikasi {
+  id                 Int      @id @default(autoincrement())
+  adminId            Int
+  pendaftaranFinalId Int
+  tindakan           String // "TERIMA" atau "TOLAK"
+  catatan            String? // wajib jika TOLAK
+  createdAt          DateTime @default(now())
+
+  admin            Admin            @relation(fields: [adminId], references: [id])
+  pendaftaranFinal PendaftaranFinal @relation(fields: [pendaftaranFinalId], references: [id])
+  user             User?            @relation(fields: [userId], references: [id])
+  userId           Int?
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
